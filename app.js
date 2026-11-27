@@ -1,9 +1,10 @@
-console.log("APP VERSION 439 LOADED");
-const API_BASE = "https://telegram-marketplace-api.onrender.com";
+console.log("APP VERSION 441 LOADED");
+const API_BASE = ["localhost", "127.0.0.1"].includes(location.hostname)
+    ? "http://127.0.0.1:8000" : "https://telegram-marketplace-api.onrender.com";
 
 const CLOUDINARY_CLOUD_NAME = "dw2vkc5ew";
 const CLOUDINARY_UPLOAD_PRESET = "telegram_marketplace_unsigned";
-const FRONTEND_VERSION = "439";
+const FRONTEND_VERSION = "441";
 const PRODUCT_PHOTO_MAX_SIZE = 8 * 1024 * 1024;
 const PRODUCT_ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const PRODUCT_TITLE_MAX_LENGTH = 80;
@@ -677,7 +678,8 @@ function escapeHtml(value) {
 }
 
 function escapeJs(value) {
-    return JSON.stringify(String(value ?? "")).slice(1, -1).replace(/'/g, "\'");
+    // Escape both the JavaScript string and its containing HTML attribute.
+    return escapeHtml(JSON.stringify(String(value ?? "")).slice(1, -1).replace(/'/g, "\\'"));
 }
 
 
@@ -931,7 +933,7 @@ function initTelegramWebApp() {
 function showAlert(message) {
     const text = translateMessage(message || tr("Сталася помилка", "Something went wrong"));
     try {
-        if (tg?.showAlert) {
+        if (tg?.initData && tg?.showAlert) {
             tg.showAlert(text);
         } else {
             alert(text);
@@ -944,8 +946,10 @@ function showAlert(message) {
 function setLoading(state) {
     isLoading = state;
     document.querySelectorAll("button").forEach(btn => {
-        btn.disabled = state;
+        if (state) { btn.dataset.preLoadingDisabled = String(btn.disabled); btn.disabled = true; }
+        else { btn.disabled = btn.dataset.preLoadingDisabled === "true"; delete btn.dataset.preLoadingDisabled; }
     });
+    if (!state) refreshTelegramLoginUi();
 }
 
 function saveSession(user) {
@@ -970,6 +974,7 @@ function loadSession() {
 
     try {
         currentUser = JSON.parse(saved);
+        if (!currentUser?.access_token) throw new Error("Sign in again");
         return true;
     } catch {
         localStorage.removeItem("marketplace_user");
@@ -984,8 +989,8 @@ async function refreshCurrentUserFromApi() {
 
     try {
         const freshUser = await safeFetch(`${API_BASE}/users/${currentUser.id}`);
-        currentUser = freshUser;
-        saveSession(freshUser);
+        currentUser = { ...currentUser, ...freshUser };
+        saveSession(currentUser);
     } catch (error) {
         console.error("Refresh current user error:", error);
     }
@@ -1333,6 +1338,7 @@ async function showApp() {
     switchTab("catalog");
 
     await refreshCurrentUserFromApi();
+    if (!currentUser) return;
     fillProfile();
     await detectAdminAccess();
 
@@ -2170,6 +2176,9 @@ async function safeFetch(url, options = {}) {
 
     const method = (options.method || "GET").toUpperCase();
     const headers = { ...(options.headers || {}) };
+    if (currentUser?.access_token && new URL(url, location.href).origin === new URL(API_BASE).origin) {
+        headers.Authorization = `Bearer ${currentUser.access_token}`;
+    }
 
     if (method !== "GET" && method !== "HEAD" && !(options.body instanceof FormData) && !headers["Content-Type"]) {
         headers["Content-Type"] = "application/json";
@@ -2200,6 +2209,7 @@ async function safeFetch(url, options = {}) {
     }
 
     if (!response.ok) {
+        if (response.status === 401 && !new URL(url).pathname.startsWith("/auth/")) logout();
         let detail = `HTTP ${response.status}`;
 
         if (Array.isArray(data?.detail)) {
@@ -2301,8 +2311,7 @@ async function registerNewUser() {
             body: JSON.stringify({
                 username,
                 password,
-                full_name,
-                telegram_id: telegramUser?.id ? String(telegramUser.id) : null
+                full_name
             })
         });
 
@@ -2387,7 +2396,7 @@ async function loginWithTelegram() {
 
     cacheTelegramState(parsedUser, initData);
 
-    const canTryAuth = Boolean(telegramId || initData || parsedUser?.username || parsedUser?.first_name);
+    const canTryAuth = Boolean(initData);
     if (!canTryAuth) {
         if (hasTelegramShell) refreshTelegramLoginUi(true);
         showAlert(hasTelegramShell
@@ -3125,7 +3134,7 @@ async function loadCart() {
                     ${item.seller_username ? `<div class="compact-desc cart-seller-line">${tr("Продавець", "Seller")}: @${escapeHtml(item.seller_username)}</div>` : ""}
                     <div class="card-actions compact-actions cart-card-actions">
                         <button class="buy-btn" onclick="buyProduct(${Number(item.product_id)})">${tr("Купити", "Buy")}</button>
-                        ${item.seller_username ? `<button class="message-btn" onclick="contactSeller('${escapeHtml(item.seller_username)}')">${tr("Написати", "Message")}</button>` : ""}
+                        ${item.seller_username ? `<button class="message-btn" onclick="contactSeller('${escapeJs(item.seller_username)}')">${tr("Написати", "Message")}</button>` : ""}
                         <button class="remove-btn" onclick="removeFromCart(${Number(item.cart_item_id)})">${tr("Видалити", "Delete")}</button>
                     </div>
                 </div>
