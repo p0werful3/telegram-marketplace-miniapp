@@ -9,4 +9,6 @@ index.html — экраны; style.css — исходная адаптивная
 
 Фото товаров/аватары: Cloudinary dw2vkc5ew, preset telegram_marketplace_unsigned. Документы верификации отправляются backend. API secret на frontend отсутствует.
 
-Проверки: `node --check app.js`, локальный вход/каталог/форма объявления, ширины 390 и 1280. Физические устройства и реальные Telegram-клиенты ещё не проверены. Изменения пока не опубликованы.
+Проверки: `node --check app.js`, локальные ширины 390 и 1280, опубликованная версия 441 на GitHub Pages. Реальный вход и экраны проверены в Telegram Desktop; владелец подтвердил нормальную работу на телефоне. Отдельная проверка одновременно Android и iPhone не заявляется.
+
+Публичная версия: https://p0werful3.github.io/telegram-marketplace-miniapp/ . Бот: https://t.me/marketplace_diplom_bot . 13 реальных скриншотов сохранены в родительском workspace screenshots/restoration-2026-11-28, в публичный репозиторий не включены.
